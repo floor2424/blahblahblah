@@ -1,0 +1,156 @@
+@import "tailwindcss";
+
+:root {
+  --font-display: 'Fredoka', system-ui, sans-serif;
+  --font-royal: 'Cinzel', Georgia, serif;
+  --font-body: 'Nunito', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --parchment-light: #fdf8eb;
+  --parchment-warm: #f6ebd1;
+  --parchment-deep: #e8d5a7;
+  --wood-dark: #3a2313;
+  --wood-mid: #5c381e;
+  --gold-bright: #f5b82e;
+  --gold-deep: #c78512;
+  --ocean-deep: #0f2942;
+  --emerald-hero: #15803d;
+}
+
+body {
+  font-family: var(--font-body);
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+.font-royal {
+  font-family: var(--font-royal);
+  letter-spacing: 0.03em;
+}
+
+code, pre, textarea.code-editor, .font-code {
+  font-family: var(--font-mono);
+}
+
+/* Tactile Medieval Parchment & Royal Wood Surfaces */
+.parchment-panel {
+  background-color: var(--parchment-light);
+  background-image:
+    radial-gradient(rgba(199, 133, 18, 0.08) 1px, transparent 0),
+    linear-gradient(180deg, #fffcf2 0%, #f5e8c7 100%);
+  background-size: 20px 20px, 100% 100%;
+  border: 3px solid #855827;
+  box-shadow:
+    0 10px 25px -5px rgba(15, 25, 35, 0.45),
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -3px 0 rgba(168, 120, 50, 0.25);
+}
+
+.royal-wood-panel {
+  background: linear-gradient(180deg, #4b2e19 0%, #311d0f 100%);
+  border: 3px solid #c9933b;
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 226, 158, 0.35);
+}
+
+.royal-gold-btn {
+  background: linear-gradient(180deg, #ffd452 0%, #f59e0b 65%, #d97706 100%);
+  border: 2px solid #78350f;
+  color: #291504;
+  box-shadow:
+    0 4px 0 #78350f,
+    0 8px 16px rgba(0, 0, 0, 0.28),
+    inset 0 2px 0 rgba(255, 255, 255, 0.65);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+}
+
+.royal-gold-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow:
+    0 5px 0 #78350f,
+    0 10px 20px rgba(0, 0, 0, 0.32),
+    inset 0 2px 0 rgba(255, 255, 255, 0.75);
+}
+
+.royal-gold-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    0 1px 0 #78350f,
+    0 3px 6px rgba(0, 0, 0, 0.25);
+}
+
+.emerald-action-btn {
+  background: linear-gradient(180deg, #34d399 0%, #10b981 60%, #059669 100%);
+  border: 2px solid #064e3b;
+  color: #022c22;
+  box-shadow:
+    0 4px 0 #064e3b,
+    0 8px 16px rgba(0, 0, 0, 0.25),
+    inset 0 2px 0 rgba(255, 255, 255, 0.55);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+}
+
+.emerald-action-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.emerald-action-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #064e3b;
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes pulseGentle {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
+@keyframes shakeHit {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-10px) rotate(-3deg); }
+  40% { transform: translateX(10px) rotate(3deg); }
+  60% { transform: translateX(-7px) rotate(-2deg); }
+  80% { transform: translateX(7px) rotate(2deg); }
+}
+
+.animate-float {
+  animation: floatSlow 3.2s ease-in-out infinite;
+}
+
+.animate-pulse-gentle {
+  animation: pulseGentle 2.1s ease-in-out infinite;
+}
+
+.animate-shake-hit {
+  animation: shakeHit 0.45s ease-in-out;
+}
+
+/* Custom friendly scrollbars */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(58, 35, 19, 0.12);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #b07d3c;
+  border-radius: 999px;
+  border: 2px solid #fdf8eb;
+}
