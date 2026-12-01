@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   CheckCircle2,
   Flame,
   HelpCircle,
@@ -9,10 +10,11 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useGame } from '../context/GameContext';
 import { BUG_KING_BOSS, FINAL_BOSS_CHALLENGES, PETS, TRACKS } from '../data/curriculums';
 import { SPELLS, computeHeroStats } from '../data/questsAndItems';
+import { getTutorGuideForChallenge } from '../data/teachingGuides';
 import type { ValidationResult } from '../types/game';
 import { runChallengeValidation } from '../utils/codeRunner';
 import { playSfx } from '../utils/soundEffects';
@@ -26,9 +28,11 @@ export const BattleArena: React.FC = () => {
     closeBattleArena,
     completePracticeMission,
     completeBossBattle,
+    openLearningMission,
     selectSpell,
   } = useGame();
 
+  const editorRef = useRef<HTMLTextAreaElement | null>(null);
   const isOpen = Boolean(player && (activePracticeMission || isBossBattleOpen));
 
   const challenges = player
@@ -41,18 +45,17 @@ export const BattleArena: React.FC = () => {
 
   const [challengeIdx, setChallengeIdx] = useState(0);
   const [code, setCode] = useState('');
+  const [guidedMode, setGuidedMode] = useState(true);
+  const [showTwinExample, setShowTwinExample] = useState(true);
   const [heroHp, setHeroHp] = useState(100);
   const [monsterHp, setMonsterHp] = useState(100);
   const [validation, setValidation] = useState<ValidationResult | null>(null);
-  const [failCount, setFailCount] = useState(0);
-  const [hintIdx, setHintIdx] = useState(-1);
   const [castingAnim, setCastingAnim] = useState(false);
   const [monsterHurt, setMonsterHurt] = useState(false);
   const [battleLog, setBattleLog] = useState<string>('');
 
   const stats = player ? computeHeroStats(player) : null;
 
-  // Reset arena state when opening a trial or boss battle
   useEffect(() => {
     if (!player || !monster || challenges.length === 0) return;
     const computed = computeHeroStats(player);
@@ -61,8 +64,6 @@ export const BattleArena: React.FC = () => {
     setHeroHp(computed.maxHp);
     setMonsterHp(monster.maxHp);
     setValidation(null);
-    setFailCount(0);
-    setHintIdx(-1);
     setBattleLog(`“${monster.taunt}”`);
   }, [activePracticeMission?.id, isBossBattleOpen, player?.activeTrack]);
 
@@ -71,6 +72,7 @@ export const BattleArena: React.FC = () => {
   }
 
   const currentChallenge = challenges[Math.min(challengeIdx, challenges.length - 1)];
+  const tutor = getTutorGuideForChallenge(currentChallenge, player.activeTrack);
   const pet = PETS[player.avatar.petId] || PETS['byte-owl'];
   const trackMeta = TRACKS[player.activeTrack];
   const unlockedSpells = SPELLS.filter((s) => player.unlockedSpellIds.includes(s.id));
@@ -89,9 +91,22 @@ export const BattleArena: React.FC = () => {
     }
   };
 
-  const handleAskPetHint = () => {
-    const nextHint = Math.min(currentChallenge.hints.length - 1, hintIdx + 1);
-    setHintIdx(nextHint);
+  /** Inserts a clicked Rune Stone right at the cursor or at the end of the incomplete line! */
+  const insertRuneTile = (tile: string) => {
+    playSfx('click');
+    const el = editorRef.current;
+    if (el && document.activeElement === el) {
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      const next = code.slice(0, start) + tile + code.slice(end);
+      setCode(next);
+      requestAnimationFrame(() => {
+        el.focus();
+        el.selectionStart = el.selectionEnd = start + tile.length;
+      });
+      return;
+    }
+    setCode((prev) => prev + tile);
   };
 
   const handleCastSpell = () => {
@@ -111,7 +126,7 @@ export const BattleArena: React.FC = () => {
       const nextMonsterHp = Math.max(0, monsterHp - damageDealt);
       setMonsterHp(nextMonsterHp);
       setBattleLog(
-        `💥 ${stats.activeSpell.name} struck ${monster.name} for ${damageDealt} arcane damage!`
+        `⚜ ${stats.activeSpell.name} struck ${monster.name} for ${damageDealt} arcane damage!`
       );
 
       setTimeout(() => {
@@ -125,134 +140,149 @@ export const BattleArena: React.FC = () => {
           setChallengeIdx(nextIdx);
           setCode(challenges[nextIdx].starterCode);
           setValidation(null);
-          setFailCount(0);
-          setHintIdx(-1);
           setBattleLog(
-            `⚡ Round ${nextIdx + 1} of ${challenges.length}! Cast one more spell to finish off ${monster.name}!`
+            `⚔️ Round ${nextIdx + 1} of ${challenges.length}! Follow the Step-by-Step Guide to finish ${monster.name}!`
           );
         }
       }, 850);
     } else {
-      const nextFails = failCount + 1;
-      setFailCount(nextFails);
-      // Gentle monster counter-tap mitigated by armor defense; pet heals if low!
+      playSfx('error');
       const incoming = Math.max(3, monster.attackPower - stats.defense);
       setHeroHp((hp) => {
         const nextHp = hp - incoming;
         if (nextHp <= 25) {
           setBattleLog(
-            `${pet.emoji} ${pet.name} cast Starlight Mend (+35 HP)! Check the friendly spell tip below!`
+            `${pet.emoji} ${pet.name} cast Sanctuary Heal (+40 HP)! Read the Twin Worked Example on the right!`
           );
-          return Math.min(stats.maxHp, nextHp + 35);
+          return Math.min(stats.maxHp, nextHp + 40);
         }
         return nextHp;
       });
-
-      // Automatically reveal Companion Pet hint if player fails twice!
-      if (nextFails >= 2 && hintIdx < 0) {
-        setHintIdx(0);
-      }
+      setGuidedMode(true);
+      setShowTwinExample(true);
     }
   };
 
   const battleWon = monsterHp <= 0;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-      <div className="max-w-6xl w-full parchment-panel rounded-3xl p-4 sm:p-6 max-h-[96vh] overflow-y-auto">
-        {/* Top Battle Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-amber-900/20">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-amber-500 border-2 border-amber-900 flex items-center justify-center">
-              <Swords className="w-5 h-5 text-amber-950" />
+    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+      <div className="max-w-6xl w-full parchment-panel p-4 sm:p-6 max-h-[96vh] overflow-y-auto">
+        {/* Medieval Heraldic Arena Header */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-[#7c5325]">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-full wax-seal flex items-center justify-center">
+              <Swords className="w-5 h-5 text-amber-100" />
             </div>
             <div>
-              <div className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
-                {trackMeta.badgeEmoji} {trackMeta.name} Spellcasting Duel • Challenge{' '}
+              <div className="text-xs font-display font-bold uppercase tracking-widest text-[#7c2d12]">
+                {trackMeta.badgeEmoji} {trackMeta.orderTitle} • Trial{' '}
                 {Math.min(challengeIdx + 1, challenges.length)} of {challenges.length}
               </div>
-              <h2 className="text-lg sm:text-2xl font-extrabold text-[#2b180a]">
+              <h2 className="text-lg sm:text-2xl font-display font-extrabold text-[#241407]">
                 {isBossBattleOpen
-                  ? 'Final Boss: Throne of The Bug King!'
+                  ? 'Throne of Malakor, The Bug King'
                   : activePracticeMission?.practiceTitle}
               </h2>
             </div>
           </div>
 
-          <button
-            id="btn-flee-battle"
-            type="button"
-            onClick={closeBattleArena}
-            className="px-3.5 py-2 rounded-xl bg-amber-900/10 hover:bg-amber-900/20 text-amber-950 font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-            Return to Island
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {activePracticeMission && (
+              <button
+                type="button"
+                onClick={() => {
+                  const m = activePracticeMission;
+                  closeBattleArena();
+                  openLearningMission(m);
+                }}
+                className="px-3 py-2 rounded-md royal-wood-panel text-amber-200 hover:text-white font-display font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+              >
+                <BookOpen className="w-4 h-4 text-amber-400" />
+                Re-Open Lesson Scroll
+              </button>
+            )}
+            <button
+              id="btn-flee-battle"
+              type="button"
+              onClick={closeBattleArena}
+              className="px-3 py-2 rounded-md royal-wood-panel text-amber-200 hover:text-white font-display font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+              Retreat to Courtyard
+            </button>
+          </div>
         </div>
 
-        {/* Main Split Layout: Visual Battle Stage (Left) + Kid-Friendly Spell Editor (Right) */}
+        {/* Main Split Layout: Torchlit Castle Courtyard Stage (Left) + Guided Spell Workshop (Right) */}
         <div className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-          {/* LEFT: EXPRESSIVE CARTOON MEDIEVAL ARENA */}
-          <div className="lg:col-span-5 flex flex-col justify-between rounded-3xl overflow-hidden border-3 border-amber-800 bg-gradient-to-b from-sky-300 via-emerald-200 to-amber-200 p-4 relative shadow-inner">
-            {/* HP Bars Row */}
-            <div className="grid grid-cols-2 gap-3 z-10">
-              {/* Hero HP */}
-              <div className="rounded-2xl bg-slate-900/85 border-2 border-emerald-400 p-2.5 text-white">
-                <div className="flex items-center justify-between text-xs font-extrabold">
+          {/* LEFT: TORCHLIT MEDIEVAL STONE COURTYARD ARENA */}
+          <div className="lg:col-span-5 flex flex-col justify-between castle-stone-panel p-4 relative overflow-hidden">
+            {/* Decorative Stone Battlement Arch & Torch Glow */}
+            <div
+              className="pointer-events-none absolute inset-0 opacity-35"
+              style={{
+                backgroundImage:
+                  'radial-gradient(circle at 20% 35%, rgba(245, 158, 11, 0.45), transparent 50%), radial-gradient(circle at 80% 35%, rgba(220, 38, 38, 0.35), transparent 50%)',
+              }}
+            />
+
+            {/* Iron-Riveted Combatant Health Plaques */}
+            <div className="relative z-10 grid grid-cols-2 gap-2.5">
+              <div className="rounded-md bg-[#16120f] border-2 border-[#b8832f] p-2.5 text-amber-50">
+                <div className="flex items-center justify-between text-xs font-display font-bold">
                   <span className="truncate">{player.username}</span>
-                  <span className="text-emerald-300">
+                  <span className="text-emerald-400">
                     {heroHp}/{stats.maxHp}
                   </span>
                 </div>
-                <div className="w-full h-2.5 rounded-full bg-slate-700 mt-1 overflow-hidden">
+                <div className="w-full h-2.5 rounded-sm bg-stone-800 mt-1 overflow-hidden border border-stone-600">
                   <div
-                    className="h-full bg-emerald-400 transition-all duration-300"
+                    className="h-full bg-gradient-to-r from-emerald-700 to-emerald-400 transition-all duration-300"
                     style={{ width: `${Math.max(8, (heroHp / stats.maxHp) * 100)}%` }}
                   />
                 </div>
-                <div className="mt-1 flex items-center gap-2 text-[10px] font-bold text-amber-200">
-                  <span>⚡ Pwr {stats.spellPower}</span>
-                  <span>🛡️ Def {stats.defense}</span>
+                <div className="mt-1 flex items-center gap-2 text-[10px] font-bold text-amber-300/90">
+                  <span>⚔️ {stats.spellPower} Pwr</span>
+                  <span>🛡️ {stats.defense} Def</span>
                 </div>
               </div>
 
-              {/* Monster HP */}
-              <div className="rounded-2xl bg-slate-900/85 border-2 border-rose-400 p-2.5 text-white">
-                <div className="flex items-center justify-between text-xs font-extrabold">
+              <div className="rounded-md bg-[#16120f] border-2 border-[#991b1b] p-2.5 text-amber-50">
+                <div className="flex items-center justify-between text-xs font-display font-bold">
                   <span className="truncate">{monster.name}</span>
-                  <span className="text-rose-300">
+                  <span className="text-rose-400">
                     {monsterHp}/{monster.maxHp}
                   </span>
                 </div>
-                <div className="w-full h-2.5 rounded-full bg-slate-700 mt-1 overflow-hidden">
+                <div className="w-full h-2.5 rounded-sm bg-stone-800 mt-1 overflow-hidden border border-stone-600">
                   <div
-                    className="h-full bg-rose-500 transition-all duration-500"
+                    className="h-full bg-gradient-to-r from-red-800 to-red-500 transition-all duration-500"
                     style={{ width: `${(monsterHp / monster.maxHp) * 100}%` }}
                   />
                 </div>
-                <div className="mt-1 text-[10px] font-bold text-amber-200 truncate">
+                <div className="mt-1 text-[10px] font-bold text-amber-200/80 truncate">
                   {monster.title}
                 </div>
               </div>
             </div>
 
-            {/* Combatants Stage */}
-            <div className="relative my-4 py-4 flex items-center justify-between px-2">
-              <div className="relative z-10">
+            {/* Cobblestone Arena Floor + Combatants */}
+            <div className="relative my-3 py-4 flex items-center justify-between px-2 z-10">
+              <div>
                 <HeroAvatarSvg
                   avatar={player.avatar}
                   equipped={player.equipped}
-                  size={138}
+                  size={132}
                   showPet={true}
                   casting={castingAnim}
                 />
               </div>
 
-              {/* Animated Spell Beam Effect */}
               {castingAnim && (
                 <div className="absolute inset-x-24 top-1/2 -translate-y-1/2 z-20 flex items-center justify-center pointer-events-none">
                   <div
-                    className="w-full h-6 rounded-full animate-pulse shadow-2xl"
+                    className="w-full h-5 rounded-full animate-pulse shadow-2xl"
                     style={{
                       background: `linear-gradient(90deg, #fde047, ${stats.activeSpell.colorHex}, #ffffff)`,
                     }}
@@ -260,31 +290,58 @@ export const BattleArena: React.FC = () => {
                 </div>
               )}
 
-              <div className={`relative z-10 transition-opacity ${battleWon ? 'opacity-35 scale-90' : ''}`}>
-                <MonsterSvg monster={monster} size={142} hurt={monsterHurt} />
+              <div className={`transition-opacity ${battleWon ? 'opacity-30 scale-90' : ''}`}>
+                <MonsterSvg monster={monster} size={136} hurt={monsterHurt} />
               </div>
             </div>
 
-            {/* Arena Action Announcer */}
-            <div className="rounded-2xl bg-[#2b180a]/90 border-2 border-amber-400 p-3 text-amber-50 text-xs sm:text-sm font-bold leading-snug">
+            {/* Active Spell Crest Selector */}
+            <div className="relative z-10 rounded-md bg-[#18130f]/90 border border-[#6b5b4b] p-2.5 mb-2">
+              <div className="text-[10px] font-display font-bold uppercase tracking-wider text-amber-300 mb-1.5 flex items-center gap-1">
+                <Wand2 className="w-3 h-3" />
+                Equipped Grimoire Spell:
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {unlockedSpells.map((sp) => {
+                  const selected = sp.id === player.selectedSpellId;
+                  return (
+                    <button
+                      key={sp.id}
+                      type="button"
+                      onClick={() => selectSpell(sp.id)}
+                      className={`px-2.5 py-1 rounded text-[11px] font-display font-bold border cursor-pointer transition flex items-center gap-1 ${
+                        selected
+                          ? 'bg-[#d49b35] border-amber-200 text-[#1e1004]'
+                          : 'bg-[#2b231d] border-[#6b5b4b] text-amber-100 hover:bg-[#3d3128]'
+                      }`}
+                    >
+                      <Flame className="w-3 h-3" style={{ color: selected ? '#7c2d12' : sp.colorHex }} />
+                      <span>{sp.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Herald's Battle Chronicle */}
+            <div className="relative z-10 royal-wood-panel p-3 text-amber-100 text-xs sm:text-sm font-manuscript font-semibold leading-snug">
               {battleLog}
             </div>
           </div>
 
-          {/* RIGHT: KID-FRIENDLY SPELL CODE EDITOR */}
+          {/* RIGHT: STEP-BY-STEP APPRENTICE SPELL WORKSHOP */}
           <div className="lg:col-span-7 flex flex-col justify-between space-y-3">
             {battleWon ? (
-              /* VICTORY CELEBRATION CARD INSIDE ARENA */
-              <div className="h-full rounded-3xl bg-white/95 border-3 border-emerald-500 p-6 flex flex-col items-center justify-center text-center space-y-4">
-                <div className="w-16 h-16 rounded-full bg-emerald-100 border-3 border-emerald-600 flex items-center justify-center">
-                  <CheckCircle2 className="w-10 h-10 text-emerald-600" />
+              <div className="h-full vellum-card p-6 flex flex-col items-center justify-center text-center space-y-4">
+                <div className="w-16 h-16 rounded-full wax-seal flex items-center justify-center">
+                  <CheckCircle2 className="w-9 h-9 text-amber-100" />
                 </div>
-                <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-                  Spellcasting Victory! 🌟
+                <h3 className="text-2xl sm:text-3xl font-display font-extrabold text-[#241407]">
+                   Glorious Spellcasting Victory!
                 </h3>
-                <p className="text-base font-bold text-slate-700 max-w-md">
-                  You defeated <strong>{monster.name}</strong> with clean, bug-free{' '}
-                  <strong>{trackMeta.name}</strong> code!
+                <p className="font-manuscript text-lg font-semibold text-[#3a2313] max-w-md">
+                  Thy <strong>{trackMeta.name}</strong> incantation vanquished{' '}
+                  <strong>{monster.name}</strong>! Claim thy new spells and royal armor!
                 </p>
 
                 <button
@@ -294,134 +351,199 @@ export const BattleArena: React.FC = () => {
                     if (isBossBattleOpen) completeBossBattle();
                     else if (activePracticeMission) completePracticeMission(activePracticeMission.id);
                   }}
-                  className="royal-gold-btn px-8 py-4 rounded-2xl font-extrabold text-lg flex items-center gap-2 cursor-pointer animate-pulse-gentle"
+                  className="royal-gold-btn px-8 py-4 font-extrabold text-base sm:text-lg flex items-center gap-2 cursor-pointer animate-pulse-gentle"
                 >
-                  <Sparkles className="w-6 h-6" />
-                  Unlock Spells, Gear &amp; Next Quest!
+                  <Sparkles className="w-5 h-5" />
+                  Claim Spoils &amp; Advance Quest!
                 </button>
               </div>
             ) : (
               <>
-                {/* Active Spell Selector Bar */}
-                <div className="rounded-2xl bg-white/85 border-2 border-amber-800/30 p-3">
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-amber-900 mb-1.5 flex items-center gap-1.5">
-                    <Wand2 className="w-3.5 h-3.5" />
-                    Choose Active Combat Spell (Boosts Damage!)
-                  </div>
+                {/* Apprentice Training Mode Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-2 vellum-card px-3.5 py-2">
+                  <span className="text-xs font-display font-extrabold text-[#5c2d0c]">
+                    🎓 Teaching Assistance:
+                  </span>
                   <div className="flex flex-wrap gap-1.5">
-                    {unlockedSpells.map((sp) => {
-                      const selected = sp.id === player.selectedSpellId;
-                      return (
-                        <button
-                          key={sp.id}
-                          type="button"
-                          onClick={() => selectSpell(sp.id)}
-                          className={`px-3 py-1 rounded-xl text-xs font-extrabold border-2 cursor-pointer transition flex items-center gap-1.5 ${
-                            selected
-                              ? 'bg-amber-400 border-amber-900 text-amber-950 shadow-xs'
-                              : 'bg-amber-50 border-amber-800/25 text-slate-800 hover:bg-amber-100'
-                          }`}
-                        >
-                          <Flame className="w-3.5 h-3.5" style={{ color: sp.colorHex }} />
-                          <span>{sp.name}</span>
-                          <span className="opacity-75">(+{sp.powerBonus})</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Challenge Mission Prompt */}
-                <div className="rounded-2xl bg-white/95 border-2 border-amber-700/50 p-4">
-                  <h3 className="text-base sm:text-lg font-extrabold text-slate-900">
-                    🎯 {currentChallenge.title}
-                  </h3>
-                  <p className="text-sm font-bold text-slate-700 mt-1">
-                    {currentChallenge.storyPrompt}
-                  </p>
-                  <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-100 text-emerald-950 text-xs font-extrabold">
-                    <span>Spell Goal:</span>
-                    <span>{currentChallenge.goalBullet}</span>
-                  </div>
-                </div>
-
-                {/* High-Contrast Large-Font Code Editor */}
-                <div className="rounded-2xl overflow-hidden border-3 border-amber-600 bg-[#0d1b2a] shadow-lg">
-                  <div className="bg-[#1b2d42] px-4 py-2 flex items-center justify-between text-xs font-extrabold text-amber-200">
-                    <span>📜 {trackMeta.name} Incantation Scroll</span>
                     <button
                       type="button"
-                      onClick={() => {
-                        setCode(currentChallenge.starterCode);
-                        setValidation(null);
-                      }}
-                      className="inline-flex items-center gap-1 text-amber-300 hover:text-white cursor-pointer"
+                      onClick={() => setGuidedMode(true)}
+                      className={`px-3 py-1 rounded text-xs font-display font-bold border cursor-pointer ${
+                        guidedMode
+                          ? 'bg-[#196f3d] text-amber-100 border-[#092916]'
+                          : 'bg-[#ead3a3] text-[#241407] border-[#8c6230]'
+                      }`}
                     >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      Reset Starter Code
+                      🧭 Guided Step-by-Step (Beginner)
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setGuidedMode(false)}
+                      className={`px-3 py-1 rounded text-xs font-display font-bold border cursor-pointer ${
+                        !guidedMode
+                          ? 'bg-[#8b1e1e] text-amber-100 border-[#2e0505]'
+                          : 'bg-[#ead3a3] text-[#241407] border-[#8c6230]'
+                      }`}
+                    >
+                      ⚔️ Solo Knight (No Hints)
+                    </button>
+                  </div>
+                </div>
+
+                {/* Challenge Goal + Guided Step-by-Step Tutor + Twin Worked Example */}
+                <div className="vellum-card p-3.5 space-y-3">
+                  <div>
+                    <h3 className="text-base sm:text-lg font-display font-extrabold text-[#241407]">
+                      📜 {currentChallenge.title}
+                    </h3>
+                    <p className="text-xs sm:text-sm font-semibold text-[#3a2313] mt-0.5">
+                      {currentChallenge.storyPrompt}
+                    </p>
+                  </div>
+
+                  {guidedMode && (
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-[#8c6230]/40">
+                      {/* Left Half: Numbered Baby-Step Instructions with Live Auto-Checks! */}
+                      <div className="md:col-span-7 space-y-1.5">
+                        <div className="text-[11px] font-display font-extrabold uppercase tracking-wider text-[#7c2d12]">
+                          👣 Step-by-Step Instructions:
+                        </div>
+                        <p className="text-xs font-semibold text-[#4a2c11] leading-snug">
+                          {tutor.conceptRecap}
+                        </p>
+                        {tutor.babySteps.map((bs, idx) => {
+                          const done = bs.checkSubstring ? code.includes(bs.checkSubstring) : false;
+                          return (
+                            <div
+                              key={idx}
+                              className={`p-2 rounded border text-xs transition ${
+                                done
+                                  ? 'bg-[#dcfce7] border-[#166534] text-[#052e16]'
+                                  : 'bg-[#f8ecd0] border-[#8c6230] text-[#241407]'
+                              }`}
+                            >
+                              <div className="font-bold">
+                                {done ? '✅' : `Step ${idx + 1}:`} {bs.instruction}
+                              </div>
+                              <div className="text-[11px] opacity-80 mt-0.5">
+                                💡 <em>Why:</em> {bs.whyItWorks}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Right Half: Side-by-Side Twin Worked Example */}
+                      <div className="md:col-span-5 flex flex-col justify-between rounded-md bg-[#1d222b] border-2 border-[#8c6230] p-2.5 text-amber-100">
+                        <div>
+                          <div className="flex items-center justify-between text-[11px] font-display font-bold text-amber-300 mb-1">
+                            <span>📖 {tutor.mirrorTitle}</span>
+                            <button
+                              type="button"
+                              onClick={() => setShowTwinExample((s) => !s)}
+                              className="underline text-[10px] cursor-pointer"
+                            >
+                              {showTwinExample ? 'Hide' : 'Show'}
+                            </button>
+                          </div>
+                          {showTwinExample && (
+                            <>
+                              <pre className="font-code text-xs text-emerald-300 bg-black/40 p-2 rounded overflow-x-auto leading-relaxed">
+                                <code>{tutor.mirrorCode}</code>
+                              </pre>
+                              <p className="text-[11px] text-amber-200/90 mt-1.5 leading-snug">
+                                {tutor.mirrorExplanation}
+                              </p>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Tap-to-Insert Rune Stones (Beginner Word Bank!) */}
+                {guidedMode && tutor.runeTiles.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 px-1">
+                    <span className="text-xs font-display font-extrabold text-[#4a2c11]">
+                      🪨 Tap Rune Stones to Insert:
+                    </span>
+                    {tutor.runeTiles.map((tile, idx) => (
+                      <button
+                        key={`${tile}-${idx}`}
+                        type="button"
+                        onClick={() => insertRuneTile(tile)}
+                        className="px-2.5 py-1 rounded bg-[#3f2411] hover:bg-[#593419] border-2 border-[#c8963e] text-amber-200 font-code text-xs font-bold cursor-pointer shadow-xs active:translate-y-0.5"
+                      >
+                        {tile}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Inscribed Rune Slate Code Editor */}
+                <div className="rune-code-slate overflow-hidden">
+                  <div className="bg-[#281d15] border-b border-[#8c6230] px-4 py-1.5 flex items-center justify-between text-xs font-display font-bold text-amber-200">
+                    <span>✒️ {trackMeta.name} Rune Slate (Type Here or Tap Rune Stones Above)</span>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSfx('click');
+                          setCode(currentChallenge.solutionCode);
+                        }}
+                        className="text-emerald-300 hover:text-emerald-200 underline cursor-pointer"
+                      >
+                        ✨ Show Solved Spell
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCode(currentChallenge.starterCode);
+                          setValidation(null);
+                        }}
+                        className="inline-flex items-center gap-1 text-amber-300 hover:text-white cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        Reset
+                      </button>
+                    </div>
                   </div>
 
                   <textarea
                     id="battle-code-editor"
+                    ref={editorRef}
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
                     onKeyDown={handleKeyDown}
-                    rows={6}
+                    rows={5}
                     spellCheck={false}
-                    className="code-editor w-full bg-[#0d1b2a] text-emerald-300 p-4 text-base sm:text-lg font-semibold leading-relaxed focus:outline-none resize-y"
+                    className="code-editor w-full bg-[#11151c] text-emerald-300 p-3.5 text-base sm:text-lg font-semibold leading-relaxed focus:outline-none resize-y"
                   />
                 </div>
 
-                {/* Companion Pet Hint Bubble (when clicked or after 2 misses) */}
-                {hintIdx >= 0 && (
-                  <div className="rounded-2xl bg-amber-100 border-2 border-amber-600 p-3.5 flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-2.5">
-                      <span className="text-2xl">{pet.emoji}</span>
-                      <div>
-                        <div className="text-xs font-extrabold text-amber-900">
-                          {pet.name}’s Gentle Clue ({hintIdx + 1}/{currentChallenge.hints.length}):
-                        </div>
-                        <p className="text-sm font-bold text-amber-950 mt-0.5">
-                          {currentChallenge.hints[hintIdx]}
-                        </p>
-                      </div>
-                    </div>
-
-                    {failCount >= 2 && (
-                      <button
-                        type="button"
-                        onClick={() => setCode(currentChallenge.solutionCode)}
-                        className="shrink-0 px-3 py-1.5 rounded-xl bg-amber-300 hover:bg-amber-400 border border-amber-800 text-amber-950 text-xs font-extrabold cursor-pointer"
-                      >
-                        Fill Guided Spell ✨
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {/* Encouraging Compiler Feedback & Test Results */}
+                {/* Friendly Compiler Feedback & Test Crystals */}
                 {validation && (
                   <div
-                    className={`rounded-2xl p-3.5 border-2 ${
+                    className={`rounded-md p-3 border-2 ${
                       validation.passed
-                        ? 'bg-emerald-100 border-emerald-600 text-emerald-950'
-                        : 'bg-amber-50 border-amber-600 text-amber-950'
+                        ? 'bg-[#dcfce7] border-[#166534] text-[#052e16]'
+                        : 'bg-[#fef3c7] border-[#b45309] text-[#451a03]'
                     }`}
                   >
-                    <div className="font-extrabold text-sm">{validation.friendlyMessage}</div>
+                    <div className="font-bold text-sm">{validation.friendlyMessage}</div>
                     {validation.testResults.length > 0 && (
-                      <div className="mt-2 space-y-1">
+                      <div className="mt-1.5 space-y-1">
                         {validation.testResults.map((tr, i) => (
                           <div
                             key={i}
-                            className="text-xs font-code font-bold flex flex-wrap items-center justify-between bg-white/75 rounded-lg px-2.5 py-1"
+                            className="text-xs font-code font-bold flex flex-wrap items-center justify-between bg-white/65 rounded px-2.5 py-1"
                           >
                             <span>
                               {tr.passed ? '✅' : '🔮'} {tr.description}
                             </span>
                             <span>
-                              Expected: {tr.expected} | Got: {tr.actual}
+                              Expected: {tr.expected} | Yours: {tr.actual}
                             </span>
                           </div>
                         ))}
@@ -430,27 +552,28 @@ export const BattleArena: React.FC = () => {
                   </div>
                 )}
 
-                {/* Action Buttons: Ask Pet for Hint + Cast Spell! */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                {/* Bottom Cast Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <button
                     id="btn-ask-pet-hint"
                     type="button"
-                    onClick={handleAskPetHint}
-                    className={`px-4 py-3 rounded-2xl border-2 font-extrabold text-sm flex items-center gap-2 cursor-pointer transition ${
-                      failCount >= 2
-                        ? 'bg-amber-300 border-amber-900 text-amber-950 animate-pulse-gentle'
-                        : 'bg-amber-100 hover:bg-amber-200 border-amber-700 text-amber-950'
-                    }`}
+                    onClick={() => {
+                      playSfx('click');
+                      setGuidedMode(true);
+                      setShowTwinExample(true);
+                      setBattleLog(`${pet.emoji} ${pet.name}: “${currentChallenge.hints[0]}”`);
+                    }}
+                    className="px-4 py-2.5 rounded-md royal-wood-panel text-amber-200 hover:text-white font-display font-bold text-xs sm:text-sm flex items-center gap-2 cursor-pointer"
                   >
-                    <HelpCircle className="w-4 h-4" />
-                    Ask {pet.name.split(' ')[0]} for a Hint {pet.emoji}
+                    <HelpCircle className="w-4 h-4 text-amber-400" />
+                    Ask {pet.name.split(' ')[0]} for Advice {pet.emoji}
                   </button>
 
                   <button
                     id="btn-cast-spell-run"
                     type="button"
                     onClick={handleCastSpell}
-                    className="emerald-action-btn px-7 py-3.5 rounded-2xl font-extrabold text-base sm:text-lg flex items-center gap-2 cursor-pointer"
+                    className="emerald-action-btn px-7 py-3 font-extrabold text-sm sm:text-base flex items-center gap-2 cursor-pointer"
                   >
                     <Shield className="w-5 h-5" />
                     Cast {stats.activeSpell.name}! (Run Code)

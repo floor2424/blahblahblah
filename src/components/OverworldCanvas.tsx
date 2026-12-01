@@ -657,54 +657,89 @@ function drawIslandDecor(
   now: number
 ) {
   const spots = [
-    { dx: 52, dy: 68 },
+    { dx: 54, dy: 72 },
     { dx: w - 58, dy: 72 },
-    { dx: 55, dy: h - 62 },
+    { dx: 54, dy: h - 62 },
     { dx: w - 60, dy: h - 58 },
   ];
-  const sway = Math.sin(now * 0.0025) * 3;
+  const wave = Math.sin(now * 0.005) * 4;
+  const flicker = Math.sin(now * 0.018) * 2.5;
 
-  for (const s of spots) {
+  // Draw Crenellated Castle Watchtower + Waving Heraldic Pennant on Top-Left of Every Island!
+  const towerX = x + 52;
+  const towerY = y + 66;
+  ctx.fillStyle = '#44403c';
+  ctx.strokeStyle = '#1c1917';
+  ctx.lineWidth = 2.5;
+  ctx.fillRect(towerX - 16, towerY - 20, 32, 36);
+  ctx.strokeRect(towerX - 16, towerY - 20, 32, 36);
+  // Battlement merlons
+  ctx.fillStyle = '#57534e';
+  for (let mx = -18; mx <= 10; mx += 11) {
+    ctx.fillRect(towerX + mx, towerY - 27, 8, 8);
+    ctx.strokeRect(towerX + mx, towerY - 27, 8, 8);
+  }
+  // Flagpole & Crimson/Gold Pennant
+  ctx.strokeStyle = '#d49b35';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(towerX, towerY - 27);
+  ctx.lineTo(towerX, towerY - 50);
+  ctx.stroke();
+  ctx.fillStyle = '#991b1b';
+  ctx.beginPath();
+  ctx.moveTo(towerX, towerY - 50);
+  ctx.lineTo(towerX + 20, towerY - 44 + wave * 0.5);
+  ctx.lineTo(towerX, towerY - 38);
+  ctx.closePath();
+  ctx.fill();
+
+  for (let idx = 1; idx < spots.length; idx++) {
+    const s = spots[idx];
     const tx = x + s.dx;
     const ty = y + s.dy;
     if (islandId === 'cpp-fortress') {
-      // Stone Battlement Turrets
-      ctx.fillStyle = '#334155';
-      ctx.strokeStyle = '#0f172a';
+      ctx.fillStyle = '#44403c';
+      ctx.strokeStyle = '#1c1917';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(tx, ty, 18, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#94a3b8';
-      ctx.beginPath();
-      ctx.arc(tx, ty - 3, 10, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (islandId === 'astral-nexus') {
-      // Floating Golden Starlight Crystals
-      ctx.fillStyle = '#fde047';
-      ctx.strokeStyle = '#ca8a04';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(tx, ty - 22 + sway);
-      ctx.lineTo(tx + 12, ty + sway);
-      ctx.lineTo(tx, ty + 16 + sway);
-      ctx.lineTo(tx - 12, ty + sway);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
     } else {
-      // Lush Fantasy Trees
-      ctx.fillStyle = '#78350f';
-      ctx.fillRect(tx - 5, ty + 2, 10, 16);
-      ctx.fillStyle = islandId === 'borrow-island' ? '#d97706' : '#15803d';
-      ctx.strokeStyle = '#052e16';
+      // Medieval Pine/Oak + Flickering Brazier Torch beside paths
+      ctx.fillStyle = '#5c381e';
+      ctx.fillRect(tx - 4, ty + 2, 8, 15);
+      ctx.fillStyle = islandId === 'borrow-island' ? '#b45309' : '#166534';
+      ctx.strokeStyle = '#142814';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(tx + sway * 0.5, ty - 6, 19, 0, Math.PI * 2);
+      ctx.arc(tx + wave * 0.3, ty - 6, 18, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
+  }
+
+  // Flickering Medieval Brazier Torches near Island Center Courtyard
+  const braziers = [
+    { bx: x + w * 0.32, by: y + h * 0.5 },
+    { bx: x + w * 0.72, by: y + h * 0.5 },
+  ];
+  for (const bz of braziers) {
+    ctx.fillStyle = '#292524';
+    ctx.fillRect(bz.bx - 4, bz.by, 8, 12);
+    ctx.fillStyle = 'rgba(251, 146, 60, 0.35)';
+    ctx.beginPath();
+    ctx.arc(bz.bx, bz.by - 4, 14 + flicker, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.arc(bz.bx, bz.by - 4, 6 + flicker * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(bz.bx, bz.by - 5, 3, 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 
