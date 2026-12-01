@@ -1,8 +1,10 @@
-# Syntaxia — Medieval Coding RPG Prototype
+# Syntaxia — Medieval Coding Web RPG
 
-**Syntaxia** is a kid-friendly medieval fantasy coding RPG inspired by *Prodigy Math Game*. Players pick their guild track right on the Main Menu (**Python**, **Rust**, **C++**, or **AI Development**) and sail across a 5-island archipelago with impossible-to-get-lost golden wayfinding, illustrated Learning Scrolls, hands-on Practice Trials, Villager Side Quests, and turn-based spellcasting battles.
+**Play Live Web Game:** https://floor2424.github.io/blahblahblah/
 
-## Quick Start
+**Syntaxia** is a kid-friendly medieval fantasy coding Web RPG inspired by *Prodigy Math Game*. Players pick their guild track right on the Main Menu (**Python**, **Rust**, **C++**, or **AI Development**) and sail across a 5-island archipelago with impossible-to-get-lost golden wayfinding, illustrated Learning Scrolls, hands-on Practice Trials, Villager Side Quests, Web Audio sound effects, fullscreen/mobile touch D-pad controls, and turn-based spellcasting battles.
+
+## Quick Start (Local Development)
 
 ```bash
 npm install
