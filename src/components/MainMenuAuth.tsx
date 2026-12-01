@@ -95,7 +95,7 @@ export const MainMenuAuth: React.FC = () => {
         <header className="flex flex-col items-center text-center max-w-3xl">
           <div className="rounded-2xl overflow-hidden border-2 border-amber-400/80 shadow-2xl bg-black px-2 py-1 mb-3 max-w-md w-full">
             <img
-              src="/syntaxia-logo.png"
+              src={`${import.meta.env.BASE_URL}syntaxia-logo.png`}
               alt="Syntaxia Royal Crest"
               className="w-full h-auto object-contain mx-auto"
             />

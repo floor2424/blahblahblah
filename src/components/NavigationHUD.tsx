@@ -5,10 +5,14 @@ import {
   Crown,
   LogOut,
   Map as MapIcon,
+  Maximize2,
+  Minimize2,
   RefreshCw,
   Shield,
   Sparkles,
   Star,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import React, { useState } from 'react';
@@ -23,6 +27,7 @@ import {
   resolveActiveMainQuest,
 } from '../data/questsAndItems';
 import type { CurriculumTrack } from '../types/game';
+import { isSfxEnabled, playSfx, toggleSfxEnabled } from '../utils/soundEffects';
 import { HeroAvatarSvg } from './HeroAvatarSvg';
 
 export const NavigationHUD: React.FC = () => {
@@ -42,6 +47,17 @@ export const NavigationHUD: React.FC = () => {
   } = useGame();
 
   const [trackMenuOpen, setTrackMenuOpen] = useState(false);
+  const [sfxOn, setSfxOn] = useState(() => isSfxEnabled());
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const handleToggleFullscreen = () => {
+    playSfx('click');
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().then(() => setIsFullscreen(true)).catch(() => {});
+    } else {
+      document.exitFullscreen?.().then(() => setIsFullscreen(false)).catch(() => {});
+    }
+  };
 
   if (!player) return null;
 
@@ -173,6 +189,28 @@ export const NavigationHUD: React.FC = () => {
             >
               <MapIcon className="w-5 h-5" />
               <span>World Map</span>
+            </button>
+
+            {/* Sound Effects Toggle */}
+            <button
+              id="btn-toggle-sfx"
+              type="button"
+              onClick={() => setSfxOn(toggleSfxEnabled())}
+              title={sfxOn ? 'Mute Game Sound Effects' : 'Enable Game Sound Effects'}
+              className="p-2.5 rounded-2xl royal-wood-panel text-amber-200 hover:text-white cursor-pointer transition"
+            >
+              {sfxOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-rose-300" />}
+            </button>
+
+            {/* Fullscreen Web Game Toggle */}
+            <button
+              id="btn-toggle-fullscreen"
+              type="button"
+              onClick={handleToggleFullscreen}
+              title="Toggle Fullscreen Web Game Mode"
+              className="p-2.5 rounded-2xl royal-wood-panel text-amber-200 hover:text-white cursor-pointer transition"
+            >
+              {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
             </button>
 
             {/* Main Menu / Switch Hero */}

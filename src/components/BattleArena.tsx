@@ -15,6 +15,7 @@ import { BUG_KING_BOSS, FINAL_BOSS_CHALLENGES, PETS, TRACKS } from '../data/curr
 import { SPELLS, computeHeroStats } from '../data/questsAndItems';
 import type { ValidationResult } from '../types/game';
 import { runChallengeValidation } from '../utils/codeRunner';
+import { playSfx } from '../utils/soundEffects';
 import { HeroAvatarSvg, MonsterSvg } from './HeroAvatarSvg';
 
 export const BattleArena: React.FC = () => {
@@ -98,6 +99,7 @@ export const BattleArena: React.FC = () => {
     setValidation(res);
 
     if (res.passed) {
+      playSfx('spell');
       setCastingAnim(true);
       setMonsterHurt(true);
 

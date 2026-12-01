@@ -546,6 +546,68 @@ export const OverworldCanvas: React.FC = () => {
         className="block w-full h-full cursor-pointer"
       />
 
+      {/* Touch / Mobile Web-Game D-Pad (for phones, tablets & touch Chromebooks) */}
+      {!modalsOpen && (
+        <div
+          aria-label="Touch Movement Pad"
+          className="md:hidden fixed bottom-16 right-3 z-20 grid grid-cols-3 gap-1 w-28 h-28 pointer-events-auto opacity-90"
+        >
+          <div />
+          <button
+            type="button"
+            onPointerDown={() => {
+              waypointsRef.current = [];
+              keysRef.current.add('arrowup');
+            }}
+            onPointerUp={() => keysRef.current.delete('arrowup')}
+            onPointerLeave={() => keysRef.current.delete('arrowup')}
+            className="royal-wood-panel rounded-xl text-amber-200 font-extrabold text-sm flex items-center justify-center active:scale-95"
+          >
+            ▲
+          </button>
+          <div />
+          <button
+            type="button"
+            onPointerDown={() => {
+              waypointsRef.current = [];
+              keysRef.current.add('arrowleft');
+            }}
+            onPointerUp={() => keysRef.current.delete('arrowleft')}
+            onPointerLeave={() => keysRef.current.delete('arrowleft')}
+            className="royal-wood-panel rounded-xl text-amber-200 font-extrabold text-sm flex items-center justify-center active:scale-95"
+          >
+            ◀
+          </button>
+          <div className="rounded-xl bg-amber-500/20 border border-amber-400/40" />
+          <button
+            type="button"
+            onPointerDown={() => {
+              waypointsRef.current = [];
+              keysRef.current.add('arrowright');
+            }}
+            onPointerUp={() => keysRef.current.delete('arrowright')}
+            onPointerLeave={() => keysRef.current.delete('arrowright')}
+            className="royal-wood-panel rounded-xl text-amber-200 font-extrabold text-sm flex items-center justify-center active:scale-95"
+          >
+            ▶
+          </button>
+          <div />
+          <button
+            type="button"
+            onPointerDown={() => {
+              waypointsRef.current = [];
+              keysRef.current.add('arrowdown');
+            }}
+            onPointerUp={() => keysRef.current.delete('arrowdown')}
+            onPointerLeave={() => keysRef.current.delete('arrowdown')}
+            className="royal-wood-panel rounded-xl text-amber-200 font-extrabold text-sm flex items-center justify-center active:scale-95"
+          >
+            ▼
+          </button>
+          <div />
+        </div>
+      )}
+
       {/* Contextual Bottom-Center Interaction Button When Standing Beside Any NPC / Pillar */}
       {nearbyPrompt && !modalsOpen && (
         <div className="fixed bottom-16 left-1/2 -translate-x-1/2 z-20 pointer-events-auto">

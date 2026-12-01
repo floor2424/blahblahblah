@@ -123,7 +123,10 @@ function createFreshSave(
   };
 }
 
+import { playSfx } from '../utils/soundEffects';
+
 function fireVictoryConfetti() {
+  playSfx('victory');
   try {
     confetti({
       particleCount: 85,
